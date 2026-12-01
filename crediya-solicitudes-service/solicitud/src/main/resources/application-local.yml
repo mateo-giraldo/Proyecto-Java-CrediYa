@@ -1,0 +1,18 @@
+spring:
+  datasource:
+    # Base de datos H2 en archivo local: se crea sola en la carpeta ./data
+    # y los datos se conservan al reiniciar la aplicacion.
+    url: jdbc:h2:file:./data/crediya-solicitudes;AUTO_SERVER=TRUE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+logging:
+  level:
+    com.crediya.solicitudes: DEBUG
+    org.hibernate.SQL: DEBUG

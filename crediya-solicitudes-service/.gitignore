@@ -1,0 +1,17 @@
+# Build
+solicitud/target/
+target/
+
+# Base de datos local H2
+solicitud/data/
+data/
+*.mv.db
+*.trace.db
+*.lock.db
+
+# Logs e IDE
+*.log
+.idea/
+*.iml
+.vscode/
+.sonarlint/

@@ -1,0 +1,115 @@
+package com.crediya.solicitudes.infrastructure.web;
+
+import com.crediya.solicitudes.infrastructure.adapter.out.persistence.entity.SolicitudEntity;
+import com.crediya.solicitudes.infrastructure.adapter.out.persistence.repository.SpringDataSolicitudRepository;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:h2:mem:solicitudes_it;DB_CLOSE_DELAY=-1",
+        "spring.datasource.driver-class-name=org.h2.Driver",
+        "spring.datasource.username=sa",
+        "spring.datasource.password=",
+        "spring.jpa.hibernate.ddl-auto=validate",
+        "spring.flyway.enabled=true",
+        "spring.h2.console.enabled=false"
+})
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class SolicitudIntegrationTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private SpringDataSolicitudRepository springDataSolicitudRepository;
+
+    @Test
+    void registraSolicitudConDatosValidosYPersisteEnH2() throws Exception {
+        mockMvc.perform(post("/api/v1/solicitud")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "documentoIdentidad": "1234567890",
+                                  "monto": 3500000,
+                                  "plazoMeses": 18,
+                                  "tipoPrestamo": "PERSONAL"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.estado").value("PENDIENTE_DE_REVISION"))
+                .andExpect(jsonPath("$.estadoDescripcion").value("Pendiente de revisión"))
+                .andExpect(jsonPath("$.tipoPrestamo").value("PERSONAL"));
+
+        List<SolicitudEntity> solicitudes = springDataSolicitudRepository.findAll();
+        assertThat(solicitudes)
+                .anyMatch(solicitud -> "1234567890".equals(solicitud.getDocumentoIdentidad())
+                        && "PENDIENTE_DE_REVISION".equals(solicitud.getEstado().name()));
+    }
+
+    @Test
+    void rechazaTipoPrestamoQueNoExisteSinPersistir() throws Exception {
+        long antes = springDataSolicitudRepository.count();
+
+        mockMvc.perform(post("/api/v1/solicitud")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "documentoIdentidad": "1020304050",
+                                  "monto": 5000000,
+                                  "plazoMeses": 24,
+                                  "tipoPrestamo": "TIPO_INEXISTENTE"
+                                }
+                                """))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message", containsString("TIPO_INEXISTENTE")));
+
+        assertThat(springDataSolicitudRepository.count()).isEqualTo(antes);
+    }
+
+    @Test
+    void rechazaClienteQueNoExiste() throws Exception {
+        mockMvc.perform(post("/api/v1/solicitud")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "documentoIdentidad": "9999999999",
+                                  "monto": 5000000,
+                                  "plazoMeses": 24,
+                                  "tipoPrestamo": "LIBRE_INVERSION"
+                                }
+                                """))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message", containsString("9999999999")));
+    }
+
+    @Test
+    void rechazaSolicitudConDatosInvalidos() throws Exception {
+        mockMvc.perform(post("/api/v1/solicitud")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "documentoIdentidad": "ABC",
+                                  "monto": 0,
+                                  "plazoMeses": 0,
+                                  "tipoPrestamo": ""
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+    }
+}
