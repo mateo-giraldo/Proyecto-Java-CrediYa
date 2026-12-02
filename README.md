@@ -6,7 +6,7 @@ Sistema de solicitudes de préstamo compuesto por dos microservicios Spring Boot
 | Microservicio | Puerto | Responsabilidad |
 |---|---|---|
 | `crediya-auth-service/usuario` | `8080` | Registro de usuarios, inicio de sesión y emisión de JWT. Sirve además el frontend. |
-| `crediya-solicitudes-service/solicitud` | `8081` | Registro de solicitudes de préstamo con validación de identidad y rol. |
+| `crediya-solicitudes-service/solicitud` | `8081` | Registro de solicitudes y listado para revisión manual. |
 
 ## Historias implementadas
 
@@ -19,6 +19,11 @@ Sistema de solicitudes de préstamo compuesto por dos microservicios Spring Boot
   - Solicitudes de préstamo restringidas a clientes (`SOLICITANTE`) y a su propio documento.
   - Manejo uniforme de errores sin exponer detalles internos.
   - Frontend sencillo para operar todo el flujo.
+- **HU4** - Listado de solicitudes para revisión manual:
+  - `GET /api/v1/solicitud` paginado y filtrable, restringido a `ASESOR`.
+  - Incluye datos del solicitante, tasa de interés, estado y deuda mensual de las
+    solicitudes ya aprobadas (amortización francesa).
+  - Vista de revisión en el frontend con filtros y paginación.
 
 ## Estructura
 
@@ -81,7 +86,9 @@ existe en el catálogo del microservicio de solicitudes.
 2. Si el rol es `ADMINISTRADOR` o `ASESOR`, el frontend habilita el **registro de clientes**.
 3. Si el rol es `SOLICITANTE`, el frontend habilita la **solicitud de préstamo** con el
    documento del usuario autenticado.
-4. La respuesta de cada operación se muestra en la consola inferior.
+4. Si el rol es `ASESOR`, el frontend habilita el **listado de solicitudes para revisión**
+   con filtros por estado, tipo de préstamo y documento, y paginación.
+5. La respuesta de cada operación se muestra en la consola inferior.
 
 ## Documentación y pruebas
 

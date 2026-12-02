@@ -6,6 +6,7 @@ import com.crediya.solicitudes.domain.exception.ClienteNoEncontradoException;
 import com.crediya.solicitudes.domain.exception.TipoPrestamoNoExisteException;
 import com.crediya.solicitudes.domain.model.RolUsuario;
 import com.crediya.solicitudes.domain.model.UsuarioAutenticado;
+import com.crediya.solicitudes.domain.port.in.ListarSolicitudesRevisionUseCase;
 import com.crediya.solicitudes.domain.port.in.RegistrarSolicitudUseCase;
 import com.crediya.solicitudes.infrastructure.adapter.in.web.controller.SolicitudController;
 import com.crediya.solicitudes.infrastructure.adapter.in.web.mapper.SolicitudWebMapper;
@@ -51,6 +52,9 @@ class SolicitudControllerTest {
 
     @MockBean
     private RegistrarSolicitudUseCase registrarSolicitudUseCase;
+
+    @MockBean
+    private ListarSolicitudesRevisionUseCase listarSolicitudesRevisionUseCase;
 
     @MockBean
     private UsuarioAutenticadoProvider usuarioAutenticadoProvider;

@@ -34,6 +34,19 @@ public class ReglasSolicitudDomainService {
     }
 
     /**
+     * HU4: solo un asesor puede consultar las solicitudes que requieren su
+     * revision. El controlador refuerza la regla con {@code @PreAuthorize};
+     * aqui se valida de nuevo para no depender de una sola capa.
+     */
+    public void validarRolAsesor(UsuarioAutenticado usuarioAutenticado) {
+        if (usuarioAutenticado == null
+                || usuarioAutenticado.rol() != RolUsuario.ASESOR) {
+            throw new AccesoDenegadoException(
+                    "Solo un asesor puede consultar las solicitudes pendientes de revision");
+        }
+    }
+
+    /**
      * HU3: el documento de la solicitud debe ser el mismo del usuario autenticado.
      * No se confia en el documento enviado en el cuerpo sin cotejarlo con el JWT.
      */

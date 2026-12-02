@@ -7,6 +7,8 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import java.math.BigDecimal;
+
 /**
  * Copia local minima del cliente usada para validar el documento de identidad.
  * En un entorno distribuido esta tabla puede sincronizarse desde el servicio de usuarios.
@@ -30,6 +32,9 @@ public class ClienteEntity {
 
     @Column(name = "correo_electronico", length = 150)
     private String correoElectronico;
+
+    @Column(name = "salario_base", nullable = false, precision = 12, scale = 2)
+    private BigDecimal salarioBase;
 
     @Column(nullable = false)
     private boolean activo;
@@ -75,6 +80,14 @@ public class ClienteEntity {
 
     public void setCorreoElectronico(String correoElectronico) {
         this.correoElectronico = correoElectronico;
+    }
+
+    public BigDecimal getSalarioBase() {
+        return salarioBase;
+    }
+
+    public void setSalarioBase(BigDecimal salarioBase) {
+        this.salarioBase = salarioBase;
     }
 
     public boolean isActivo() {

@@ -1,8 +1,8 @@
 # CrediYa - Microservicio de Solicitudes
 
-Implementación de la historia **Registrar una solicitud de préstamo** (HU2) con las
-restricciones de autenticación de la **HU3**. Spring Boot imperativo (Spring MVC), JPA y
-H2 local. No se usa WebFlux.
+Implementación de las historias **Registrar una solicitud de préstamo** (HU2), autenticación
+con JWT (**HU3**) y **Listado de solicitudes para revisión manual** (HU4). Spring Boot
+imperativo (Spring MVC), JPA y H2 local. No se usa WebFlux.
 
 ## Seguridad (HU3)
 
@@ -28,7 +28,71 @@ crediya:
       expiration-minutes: ${JWT_EXPIRATION_MINUTES:60}
 ```
 
-## Endpoint
+## Listado de solicitudes para revisión (HU4)
+
+Un usuario con rol `ASESOR` puede consultar las solicitudes que requieren su decisión.
+
+```http
+GET /api/v1/solicitud?estado=PENDIENTE_DE_REVISION&tipoPrestamo=PERSONAL&documentoIdentidad=1234567890&pagina=0&tamanio=10
+Authorization: Bearer <token>
+```
+
+### Parámetros de consulta
+
+| Parámetro | Obligatorio | Descripción |
+|---|---|---|
+| `estado` | No | `PENDIENTE_DE_REVISION`, `RECHAZADA` o `REVISION_MANUAL`. Si se omite se devuelven los tres estados. |
+| `tipoPrestamo` | No | Código del tipo de préstamo (`PERSONAL`, `VEHICULO`, etc.). |
+| `documentoIdentidad` | No | Documento del solicitante (6 a 12 dígitos). |
+| `pagina` | No | Página base 0. Valor por defecto `0`. |
+| `tamanio` | No | Tamaño de página entre 1 y 100. Valor por defecto `10`. |
+
+### Response `200 OK`
+
+```json
+{
+  "contenido": [
+    {
+      "id": 1,
+      "documentoIdentidad": "1234567890",
+      "monto": 6000000,
+      "plazoMeses": 24,
+      "email": "cliente.prueba@crediya.com",
+      "nombre": "Cliente Prueba",
+      "tipoPrestamo": "LIBRE_INVERSION",
+      "nombreTipoPrestamo": "Credito de libre inversion",
+      "tasaInteres": 18.50,
+      "estadoSolicitud": "PENDIENTE_DE_REVISION",
+      "estadoDescripcion": "Pendiente de revisión",
+      "salarioBase": 2500000,
+      "deudaTotalMensualSolicitudesAprobadas": 191238.78,
+      "fechaSolicitud": "2026-12-01T10:15:00"
+    }
+  ],
+  "pagina": 0,
+  "tamanio": 10,
+  "totalElementos": 1,
+  "totalPaginas": 1,
+  "primera": true,
+  "ultima": true
+}
+```
+
+- La deuda mensual se calcula con amortización francesa sobre las solicitudes en estado
+  `APROBADA` del mismo documento (monto, plazo y tasa del tipo de préstamo).
+- La consulta se ordena por fecha de solicitud descendente y luego por id descendente.
+- Los datos del solicitante (`nombre`, `email`, `salarioBase`) provienen del catálogo local
+  de clientes, que en un despliegue distribuido se sincroniza desde el servicio de usuarios.
+
+### Errores esperados
+
+| Situación | HTTP |
+|---|---|
+| Token ausente, alterado o expirado | 401 |
+| Usuario con rol distinto de `ASESOR` | 403 |
+| `estado`, `documentoIdentidad`, `pagina` o `tamanio` inválidos | 400 |
+
+## Endpoint de registro (HU2/HU3)
 
 ```http
 POST /api/v1/solicitud
@@ -88,6 +152,15 @@ También se aceptan los alias `documento_identidad`, `documento`, `monto_solicit
 - La solicitud siempre se persiste en estado `PENDIENTE_DE_REVISION`
   ("Pendiente de revisión").
 
+## Estados de la solicitud
+
+| Código | Descripción | ¿Requiere revisión? |
+|---|---|---|
+| `PENDIENTE_DE_REVISION` | Pendiente de revisión | Sí |
+| `RECHAZADA` | Rechazada | Sí |
+| `REVISION_MANUAL` | Revisión manual | Sí |
+| `APROBADA` | Aprobada | No (se usa para calcular la deuda) |
+
 ## Tipos de préstamo precargados
 
 | Código | Nombre |
@@ -101,12 +174,16 @@ También se aceptan los alias `documento_identidad`, `documento`, `monto_solicit
 
 ## Clientes de prueba precargados
 
-| Documento | Nombre |
-| --- | --- |
-| `1020304050` | Ana María Rodríguez |
-| `1032456789` | Carlos Andrés Pérez |
-| `1098765432` | Laura Sofía Gómez |
-| `1234567890` | Cliente Prueba |
+| Documento | Nombre | Salario base |
+| --- | --- | --- |
+| `1020304050` | Ana María Rodríguez | 4.500.000 |
+| `1032456789` | Carlos Andrés Pérez | 6.200.000 |
+| `1098765432` | Laura Sofía Gómez | 3.800.000 |
+| `1234567890` | Cliente Prueba | 2.500.000 |
+
+La migración `V4` también carga solicitudes de demostración en los tres estados de revisión
+y dos solicitudes aprobadas para el cliente `1234567890`, de modo que el asesor ve la deuda
+mensual calculada sin configurar datos adicionales.
 
 > El usuario `cliente@crediya.com` del microservicio de autenticación tiene el documento
 > `1234567890`, por lo que puede crear solicitudes para ese cliente sin configuración extra.
@@ -177,6 +254,12 @@ mvn test
 ```
 
 Incluye pruebas unitarias de reglas de negocio (incluidas las de rol y propiedad del
-documento), del caso de uso, del controlador (rol no cliente, documento ajeno, errores de
-validación) y una prueba de integración con H2, Flyway y tokens JWT reales (401 sin token,
-403 con rol incorrecto o documento ajeno, 201 con cliente válido).
+documento), del caso de uso de registro y del listado de revisión, del cálculo de deuda con
+amortización francesa, del controlador (rol no cliente, documento ajeno, errores de
+validación) y pruebas de integración con H2, Flyway y tokens JWT reales:
+
+- `POST /api/v1/solicitud`: 401 sin token, 403 con rol incorrecto o documento ajeno, 201 con
+  cliente válido.
+- `GET /api/v1/solicitud`: 200 con token `ASESOR`, 401 sin token, 403 con `SOLICITANTE` o
+  `ADMINISTRADOR`, filtros por estado y documento, deuda calculada y 400 para filtros o
+  paginación inválidos.

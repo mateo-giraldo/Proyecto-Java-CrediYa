@@ -25,8 +25,9 @@ import java.util.List;
  * Seguridad imperativa del microservicio de solicitudes.
  *
  * <p>El endpoint de registro de solicitudes exige un token JWT valido con rol
- * SOLICITANTE. La validacion de que el documento coincida con el del token se
- * hace ademas en la capa de aplicacion/dominio.</p>
+ * SOLICITANTE. La consulta de solicitudes para revision exige rol ASESOR. La
+ * validacion de que el documento coincida con el del token se hace ademas en la
+ * capa de aplicacion/dominio.</p>
  */
 @Configuration
 @EnableWebSecurity
@@ -58,6 +59,9 @@ public class SecurityConfig {
                         // HU3: solo un cliente autenticado puede crear solicitudes.
                         .requestMatchers(HttpMethod.POST, "/api/v1/solicitud")
                         .hasRole("SOLICITANTE")
+                        // HU4: solo un asesor puede consultar las solicitudes para revision.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/solicitud")
+                        .hasRole("ASESOR")
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .build();

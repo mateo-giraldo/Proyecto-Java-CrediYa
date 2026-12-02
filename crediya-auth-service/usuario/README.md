@@ -12,6 +12,10 @@ Implementado con Spring Boot **imperativo** (Spring MVC + filtros servlet), sin 
   - Registro de usuarios protegido: solo `ADMINISTRADOR` o `ASESOR`.
   - Manejo centralizado de errores (400, 401, 403, 409, 500) sin filtrar detalles internos.
   - Frontend sencillo servido por el propio microservicio.
+- **HU4** - Vista de revisión manual en el frontend (rol `ASESOR`):
+  - Consume `GET /api/v1/solicitud` del microservicio de solicitudes.
+  - Filtros por estado, tipo de préstamo y documento; paginación de 10 en 10.
+  - Tabla con monto, plazo, email, nombre, tipo, tasa, estado, salario base y deuda mensual.
 
 ## Tecnologías
 
@@ -208,10 +212,12 @@ El archivo `src/main/resources/static/index.html` (con `styles.css` y `app.js`) 
 - Visualización del usuario y del token JWT.
 - Registro de clientes cuando el rol es `ADMINISTRADOR` o `ASESOR`.
 - Creación de solicitudes de préstamo cuando el rol es `SOLICITANTE`.
+- Listado de solicitudes para revisión cuando el rol es `ASESOR`, con filtros por estado,
+  tipo de préstamo y documento, paginación y tabla con la deuda mensual del solicitante.
 - Consola con la respuesta JSON o el error devuelto por la API.
 
 Se sirve desde `http://localhost:8080/`. El microservicio de solicitudes debe estar en
-`http://localhost:8081` para el flujo de préstamo.
+`http://localhost:8081` para los flujos de préstamo y revisión.
 
 ## Tests
 

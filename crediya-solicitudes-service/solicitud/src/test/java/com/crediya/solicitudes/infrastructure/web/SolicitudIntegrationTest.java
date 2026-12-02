@@ -21,6 +21,11 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.everyItem;
+import static org.hamcrest.Matchers.greaterThan;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
+import static org.hamcrest.Matchers.is;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -188,6 +193,103 @@ class SolicitudIntegrationTest {
                                   "tipoPrestamo": ""
                                 }
                                 """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+    }
+
+    @Test
+    void listaSolicitudesParaRevisionConTokenDeAsesor() throws Exception {
+        mockMvc.perform(get("/api/v1/solicitud")
+                        .header("Authorization", "Bearer " + token("1000000002", "ASESOR"))
+                        .param("pagina", "0")
+                        .param("tamanio", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.contenido").isArray())
+                .andExpect(jsonPath("$.totalElementos", greaterThanOrEqualTo(3)))
+                .andExpect(jsonPath("$.contenido[0].email").exists())
+                .andExpect(jsonPath("$.contenido[0].nombre").exists())
+                .andExpect(jsonPath("$.contenido[0].monto").exists())
+                .andExpect(jsonPath("$.contenido[0].plazoMeses").exists())
+                .andExpect(jsonPath("$.contenido[0].tipoPrestamo").exists())
+                .andExpect(jsonPath("$.contenido[0].tasaInteres").exists())
+                .andExpect(jsonPath("$.contenido[0].estadoSolicitud").exists())
+                .andExpect(jsonPath("$.contenido[0].salarioBase").exists())
+                .andExpect(jsonPath("$.contenido[0].deudaTotalMensualSolicitudesAprobadas").exists());
+    }
+
+    @Test
+    void filtraSolicitudesParaRevisionPorEstado() throws Exception {
+        mockMvc.perform(get("/api/v1/solicitud")
+                        .header("Authorization", "Bearer " + token("1000000002", "ASESOR"))
+                        .param("estado", "RECHAZADA"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElementos", greaterThanOrEqualTo(1)))
+                .andExpect(jsonPath("$.contenido[*].estadoSolicitud", everyItem(is("RECHAZADA"))));
+    }
+
+    @Test
+    void calculaLaDeudaMensualDeLasSolicitudesAprobadasDelSolicitante() throws Exception {
+        mockMvc.perform(get("/api/v1/solicitud")
+                        .header("Authorization", "Bearer " + token("1000000002", "ASESOR"))
+                        .param("documentoIdentidad", "1234567890"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElementos", greaterThanOrEqualTo(1)))
+                .andExpect(jsonPath("$.contenido[0].deudaTotalMensualSolicitudesAprobadas",
+                        greaterThan(0.0)));
+    }
+
+    @Test
+    void rechazaElListadoSinToken() throws Exception {
+        mockMvc.perform(get("/api/v1/solicitud"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void rechazaElListadoParaUnCliente() throws Exception {
+        mockMvc.perform(get("/api/v1/solicitud")
+                        .header("Authorization", "Bearer " + token("1234567890", "SOLICITANTE")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void rechazaElListadoParaUnAdministrador() throws Exception {
+        mockMvc.perform(get("/api/v1/solicitud")
+                        .header("Authorization", "Bearer " + token("1000000001", "ADMINISTRADOR")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void rechazaUnEstadoQueNoRequiereRevision() throws Exception {
+        mockMvc.perform(get("/api/v1/solicitud")
+                        .header("Authorization", "Bearer " + token("1000000002", "ASESOR"))
+                        .param("estado", "APROBADA"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", containsString("no es valido")));
+    }
+
+    @Test
+    void rechazaUnaPaginaConFormatoInvalido() throws Exception {
+        mockMvc.perform(get("/api/v1/solicitud")
+                        .header("Authorization", "Bearer " + token("1000000002", "ASESOR"))
+                        .param("pagina", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", containsString("pagina")));
+    }
+
+    @Test
+    void rechazaUnDocumentoConFormatoInvalido() throws Exception {
+        mockMvc.perform(get("/api/v1/solicitud")
+                        .header("Authorization", "Bearer " + token("1000000002", "ASESOR"))
+                        .param("documentoIdentidad", "ABC"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+    }
+
+    @Test
+    void rechazaUnTamanioDePaginaFueraDeRango() throws Exception {
+        mockMvc.perform(get("/api/v1/solicitud")
+                        .header("Authorization", "Bearer " + token("1000000002", "ASESOR"))
+                        .param("tamanio", "101"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400));
     }

@@ -510,6 +510,102 @@ pre {
     border-top: 1px solid var(--borde);
 }
 
+/* ---------- Revisión manual (HU4) ---------- */
+.revision {
+    grid-column: 1 / -1;
+}
+
+.rejilla.cuatro {
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+
+.acciones-filtro {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.acciones-filtro .boton.primario {
+    width: auto;
+    margin-top: 0;
+}
+
+.tabla-contenedor {
+    margin-top: 12px;
+    overflow-x: auto;
+    border: 1px solid var(--borde);
+    border-radius: 10px;
+}
+
+.tabla {
+    width: 100%;
+    min-width: 1020px;
+    border-collapse: collapse;
+    font-size: 12.5px;
+}
+
+.tabla th,
+.tabla td {
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--borde);
+    text-align: left;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.tabla thead th {
+    position: sticky;
+    top: 0;
+    background: #f3f6fb;
+    color: var(--texto-suave);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+
+.tabla tbody tr:hover {
+    background: #f8fbff;
+}
+
+.tabla tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.tabla .numero {
+    text-align: right;
+}
+
+.celda-vacia {
+    padding: 22px !important;
+    text-align: center !important;
+    color: var(--texto-suave);
+}
+
+.insignia.estado.pendiente {
+    background: var(--aviso-fondo);
+    color: var(--aviso);
+}
+
+.insignia.estado.rechazada {
+    background: var(--error-fondo);
+    color: var(--error);
+}
+
+.insignia.estado.manual {
+    background: #eef2ff;
+    color: #3b4a9e;
+}
+
+.paginacion {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+}
+
 .oculto {
     display: none !important;
 }

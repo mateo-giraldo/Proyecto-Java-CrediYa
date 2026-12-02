@@ -12,6 +12,8 @@
     const CLAVE_SESION = "crediya.sesion";
     const ROLES_REGISTRO = ["ADMINISTRADOR", "ASESOR"];
     const ROL_CLIENTE = "SOLICITANTE";
+    const ROL_ASESOR = "ASESOR";
+    const TAMANIO_PAGINA_REVISION = 10;
 
     // ---------------------------------------------------------------------
     // Referencias del DOM
@@ -22,18 +24,30 @@
     const vistaSesion = $("vistaSesion");
     const vistaRegistro = $("vistaRegistro");
     const vistaSolicitud = $("vistaSolicitud");
+    const vistaRevision = $("vistaRevision");
     const consola = $("consola");
 
     const formLogin = $("formLogin");
     const formRegistro = $("formRegistro");
     const formSolicitud = $("formSolicitud");
+    const formFiltrosRevision = $("formFiltrosRevision");
 
     const botonLogin = $("botonLogin");
     const botonRegistro = $("botonRegistro");
     const botonSolicitud = $("botonSolicitud");
 
+    const tablaRevision = $("tablaRevision");
+    const mensajeRevision = $("mensajeRevision");
+
     let sesion = cargarSesion();
     let temporizadorExpiracion = null;
+
+    const estadoRevision = {
+        paginaActual: 0,
+        totalPaginas: 0,
+        cargada: false,
+        cargando: false
+    };
 
     // ---------------------------------------------------------------------
     // Utilidades
@@ -71,6 +85,14 @@
             clearInterval(temporizadorExpiracion);
             temporizadorExpiracion = null;
         }
+        reiniciarEstadoRevision();
+    }
+
+    function reiniciarEstadoRevision() {
+        estadoRevision.paginaActual = 0;
+        estadoRevision.totalPaginas = 0;
+        estadoRevision.cargada = false;
+        estadoRevision.cargando = false;
     }
 
     function tokenActual() {
@@ -212,26 +234,80 @@
     }
 
     // ---------------------------------------------------------------------
+    // Formato de datos para el listado de revisión
+    // ---------------------------------------------------------------------
+    const formatoMoneda = new Intl.NumberFormat("es-CO", {
+        style: "currency",
+        currency: "COP",
+        maximumFractionDigits: 0
+    });
+
+    function formatearMoneda(valor) {
+        const numero = Number(valor);
+        return Number.isFinite(numero) ? formatoMoneda.format(numero) : "—";
+    }
+
+    function formatearTasa(valor) {
+        const numero = Number(valor);
+        return Number.isFinite(numero) ? `${numero.toFixed(2)} %` : "—";
+    }
+
+    function formatearFecha(valor) {
+        if (!valor) {
+            return "—";
+        }
+        const fecha = new Date(valor);
+        return Number.isNaN(fecha.getTime()) ? "—" : fecha.toLocaleString("es-CO");
+    }
+
+    function claseEstado(estado) {
+        if (estado === "RECHAZADA") {
+            return "rechazada";
+        }
+        if (estado === "REVISION_MANUAL") {
+            return "manual";
+        }
+        return "pendiente";
+    }
+
+    function crearCelda(texto, clase) {
+        const celda = document.createElement("td");
+        celda.textContent = texto == null || texto === "" ? "—" : String(texto);
+        if (clase) {
+            celda.className = clase;
+        }
+        return celda;
+    }
+
+    // ---------------------------------------------------------------------
     // Renderizado según la sesión
     // ---------------------------------------------------------------------
     function renderizarVistas() {
         const autenticado = Boolean(sesion);
+        const esAsesor = autenticado && sesion.rol === ROL_ASESOR;
 
         vistaLogin.classList.toggle("oculto", autenticado);
         vistaSesion.classList.toggle("oculto", !autenticado);
         vistaRegistro.classList.toggle("oculto", !autenticado || !esRolDeRegistro(sesion.rol));
         vistaSolicitud.classList.toggle("oculto", !autenticado || sesion.rol !== ROL_CLIENTE);
+        vistaRevision.classList.toggle("oculto", !esAsesor);
 
         if (!autenticado) {
             if (temporizadorExpiracion) {
                 clearInterval(temporizadorExpiracion);
                 temporizadorExpiracion = null;
             }
+            reiniciarEstadoRevision();
             return;
         }
 
+        const resumenPorRol = {
+            ADMINISTRADOR: "puede registrar clientes",
+            ASESOR: "puede registrar clientes y revisar solicitudes",
+            SOLICITANTE: "puede solicitar préstamos"
+        };
         $("sesionResumen").textContent =
-            `${sesion.nombres || "Usuario"} · ${esRolDeRegistro(sesion.rol) ? "puede registrar clientes" : "puede solicitar préstamos"}`;
+            `${sesion.nombres || "Usuario"} · ${resumenPorRol[sesion.rol] || "sesión activa"}`;
         $("datoNombres").textContent = sesion.nombres || "—";
         $("datoCorreo").textContent = sesion.correoElectronico || "—";
         $("datoDocumento").textContent = sesion.documentoIdentidad || "—";
@@ -254,6 +330,124 @@
         }
 
         iniciarContadorExpiracion();
+
+        if (esAsesor && !estadoRevision.cargada) {
+            cargarRevision(0);
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Listado de solicitudes para revisión manual (HU4, rol ASESOR)
+    // ---------------------------------------------------------------------
+    async function cargarRevision(pagina = 0) {
+        if (!sesion || sesion.rol !== ROL_ASESOR || estadoRevision.cargando) {
+            return;
+        }
+
+        estadoRevision.cargando = true;
+        mensajeRevision.textContent = "Consultando solicitudes…";
+
+        try {
+            const parametros = new URLSearchParams();
+            const estado = $("filtroEstado").value;
+            const tipo = $("filtroTipo").value;
+            const documento = $("filtroDocumento").value.trim();
+
+            if (estado) {
+                parametros.set("estado", estado);
+            }
+            if (tipo) {
+                parametros.set("tipoPrestamo", tipo);
+            }
+            if (documento) {
+                parametros.set("documentoIdentidad", documento);
+            }
+            parametros.set("pagina", String(Math.max(0, pagina)));
+            parametros.set("tamanio", String(TAMANIO_PAGINA_REVISION));
+
+            const respuesta = await llamarApi(
+                `${SOLICITUDES_BASE}/api/v1/solicitud?${parametros.toString()}`,
+                {autenticado: true});
+
+            estadoRevision.cargada = true;
+            estadoRevision.paginaActual = Number(respuesta.pagina) || 0;
+            estadoRevision.totalPaginas = Number(respuesta.totalPaginas) || 0;
+            renderizarTablaRevision(respuesta);
+        } catch (error) {
+            estadoRevision.cargada = true;
+            estadoRevision.paginaActual = 0;
+            estadoRevision.totalPaginas = 0;
+            mensajeRevision.textContent = "";
+            renderizarTablaRevision({contenido: []});
+            mostrarError("No fue posible consultar las solicitudes para revisión", error);
+        } finally {
+            estadoRevision.cargando = false;
+        }
+    }
+
+    function renderizarTablaRevision(respuesta) {
+        const contenido = Array.isArray(respuesta && respuesta.contenido)
+            ? respuesta.contenido
+            : [];
+
+        tablaRevision.innerHTML = "";
+
+        if (contenido.length === 0) {
+            const fila = document.createElement("tr");
+            const celda = document.createElement("td");
+            celda.colSpan = 12;
+            celda.className = "celda-vacia";
+            celda.textContent = "No hay solicitudes que coincidan con los filtros seleccionados.";
+            fila.appendChild(celda);
+            tablaRevision.appendChild(fila);
+        } else {
+            contenido.forEach((solicitud) => {
+                const fila = document.createElement("tr");
+
+                fila.appendChild(crearCelda(solicitud.id));
+                fila.appendChild(crearCelda(solicitud.nombre));
+                fila.appendChild(crearCelda(solicitud.email));
+                fila.appendChild(crearCelda(solicitud.documentoIdentidad));
+                fila.appendChild(crearCelda(formatearMoneda(solicitud.monto), "numero"));
+                fila.appendChild(crearCelda(`${solicitud.plazoMeses} meses`, "numero"));
+                fila.appendChild(crearCelda(solicitud.nombreTipoPrestamo || solicitud.tipoPrestamo));
+                fila.appendChild(crearCelda(formatearTasa(solicitud.tasaInteres), "numero"));
+
+                const celdaEstado = document.createElement("td");
+                const insignia = document.createElement("span");
+                insignia.className = `insignia estado ${claseEstado(solicitud.estadoSolicitud)}`;
+                insignia.textContent = solicitud.estadoDescripcion || solicitud.estadoSolicitud || "—";
+                celdaEstado.appendChild(insignia);
+                fila.appendChild(celdaEstado);
+
+                fila.appendChild(crearCelda(
+                    formatearMoneda(solicitud.salarioBase), "numero"));
+                fila.appendChild(crearCelda(
+                    formatearMoneda(solicitud.deudaTotalMensualSolicitudesAprobadas), "numero"));
+                fila.appendChild(crearCelda(formatearFecha(solicitud.fechaSolicitud)));
+
+                tablaRevision.appendChild(fila);
+            });
+        }
+
+        const total = Number(respuesta && respuesta.totalElementos) || 0;
+        const totalPaginas = Number(respuesta && respuesta.totalPaginas) || 0;
+        const paginaActual = Number(respuesta && respuesta.pagina) || 0;
+
+        if (totalPaginas === 0) {
+            mensajeRevision.textContent = "Sin resultados para los filtros seleccionados.";
+        } else {
+            mensajeRevision.textContent =
+                `${total} solicitud(es) · página ${paginaActual + 1} de ${totalPaginas}`;
+        }
+
+        $("infoPaginaRevision").textContent = totalPaginas === 0
+            ? "—"
+            : `Página ${paginaActual + 1} de ${totalPaginas}`;
+        $("botonPaginaAnterior").disabled = paginaActual <= 0 || totalPaginas === 0;
+        $("botonPaginaSiguiente").disabled = totalPaginas === 0
+            || Boolean(respuesta && respuesta.ultima)
+            || paginaActual + 1 >= totalPaginas;
     }
 
     function iniciarContadorExpiracion() {
@@ -432,6 +626,35 @@
             mostrarError("No fue posible registrar la solicitud", error);
         } finally {
             bloquear(botonSolicitud, false, "Enviar solicitud");
+        }
+    });
+
+    // ---------------------------------------------------------------------
+    // Filtros y paginación del listado de revisión (HU4)
+    // ---------------------------------------------------------------------
+    formFiltrosRevision.addEventListener("submit", (evento) => {
+        evento.preventDefault();
+        cargarRevision(0);
+    });
+
+    $("botonLimpiarFiltros").addEventListener("click", () => {
+        formFiltrosRevision.reset();
+        cargarRevision(0);
+    });
+
+    $("botonRecargarRevision").addEventListener("click", () => {
+        cargarRevision(estadoRevision.paginaActual);
+    });
+
+    $("botonPaginaAnterior").addEventListener("click", () => {
+        if (estadoRevision.paginaActual > 0) {
+            cargarRevision(estadoRevision.paginaActual - 1);
+        }
+    });
+
+    $("botonPaginaSiguiente").addEventListener("click", () => {
+        if (estadoRevision.paginaActual + 1 < estadoRevision.totalPaginas) {
+            cargarRevision(estadoRevision.paginaActual + 1);
         }
     });
 

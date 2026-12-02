@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CrediYa - Autenticación y solicitudes</title>
+    <title>CrediYa - Autenticación, solicitudes y revisión</title>
     <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
         <span class="logo">C</span>
         <div>
             <h1>CrediYa</h1>
-            <p>Autenticación, usuarios y solicitudes de préstamo</p>
+            <p>Autenticación, usuarios, solicitudes y revisión manual</p>
         </div>
     </div>
     <div class="estado-servicios" id="estadoServicios" title="Servicios consultados por el frontend">
@@ -201,6 +201,86 @@
         </form>
     </section>
 
+    <!-- ================= REVISIÓN MANUAL (HU4) ================= -->
+    <section class="tarjeta revision oculto" id="vistaRevision">
+        <div class="tarjeta-encabezado con-accion">
+            <div>
+                <h2>Solicitudes para revisión</h2>
+                <p>Solo disponible para asesores (<strong>ASESOR</strong>). Muestra las solicitudes en estado
+                    <em>Pendiente de revisión</em>, <em>Rechazada</em> o <em>Revisión manual</em>, con la deuda
+                    mensual de las solicitudes ya aprobadas.</p>
+            </div>
+            <button type="button" class="boton secundario pequeno" id="botonRecargarRevision">Actualizar</button>
+        </div>
+
+        <form id="formFiltrosRevision" class="rejilla cuatro" novalidate>
+            <div>
+                <label for="filtroEstado">Estado</label>
+                <select id="filtroEstado" name="estado">
+                    <option value="">Todos los estados</option>
+                    <option value="PENDIENTE_DE_REVISION">Pendiente de revisión</option>
+                    <option value="RECHAZADA">Rechazada</option>
+                    <option value="REVISION_MANUAL">Revisión manual</option>
+                </select>
+            </div>
+            <div>
+                <label for="filtroTipo">Tipo de préstamo</label>
+                <select id="filtroTipo" name="tipoPrestamo">
+                    <option value="">Todos los tipos</option>
+                    <option value="LIBRE_INVERSION">Libre inversión</option>
+                    <option value="PERSONAL">Personal</option>
+                    <option value="VEHICULO">Vehículo</option>
+                    <option value="VIVIENDA">Vivienda</option>
+                    <option value="EDUCATIVO">Educativo</option>
+                    <option value="MICROCREDITO">Microcrédito</option>
+                </select>
+            </div>
+            <div>
+                <label for="filtroDocumento">Documento del solicitante</label>
+                <input id="filtroDocumento" name="documentoIdentidad" type="text" inputmode="numeric"
+                       pattern="[0-9]{6,12}" placeholder="1234567890">
+            </div>
+            <div class="acciones-filtro">
+                <button type="submit" class="boton primario" id="botonFiltrarRevision">Filtrar</button>
+                <button type="button" class="boton secundario pequeno" id="botonLimpiarFiltros">Limpiar</button>
+            </div>
+        </form>
+
+        <p class="ayuda" id="mensajeRevision" aria-live="polite"></p>
+
+        <div class="tabla-contenedor">
+            <table class="tabla">
+                <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Nombre</th>
+                    <th>Email</th>
+                    <th>Documento</th>
+                    <th class="numero">Monto</th>
+                    <th class="numero">Plazo</th>
+                    <th>Tipo</th>
+                    <th class="numero">Tasa</th>
+                    <th>Estado</th>
+                    <th class="numero">Salario base</th>
+                    <th class="numero">Deuda mensual</th>
+                    <th>Fecha</th>
+                </tr>
+                </thead>
+                <tbody id="tablaRevision">
+                <tr>
+                    <td colspan="12" class="celda-vacia">Inicia sesión como asesor para ver las solicitudes.</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="paginacion">
+            <button type="button" class="boton secundario pequeno" id="botonPaginaAnterior" disabled>Anterior</button>
+            <span class="ayuda" id="infoPaginaRevision">—</span>
+            <button type="button" class="boton secundario pequeno" id="botonPaginaSiguiente" disabled>Siguiente</button>
+        </div>
+    </section>
+
     <!-- ================= RESULTADO ================= -->
     <section class="tarjeta resultado" id="vistaResultado">
         <div class="tarjeta-encabezado con-accion">
@@ -217,7 +297,7 @@
 </main>
 
 <footer class="pie">
-    <span>CrediYa · HU3 · Spring Boot imperativo + JWT</span>
+    <span>CrediYa · HU4 · Spring Boot imperativo + JWT</span>
     <span>Swagger: <a href="http://localhost:8080/swagger-ui.html" target="_blank" rel="noopener">Auth</a> ·
         <a href="http://localhost:8081/swagger-ui.html" target="_blank" rel="noopener">Solicitudes</a></span>
 </footer>

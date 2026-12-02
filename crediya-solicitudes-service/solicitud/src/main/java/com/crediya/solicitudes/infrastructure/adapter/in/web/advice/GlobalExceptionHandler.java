@@ -19,8 +19,11 @@ import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.Instant;
@@ -179,6 +182,47 @@ public class GlobalExceptionHandler {
         return construir(HttpStatus.UNSUPPORTED_MEDIA_TYPE,
                 "El Content-Type enviado no esta soportado. Use application/json",
                 request, Map.of());
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> manejarParametroConTipoInvalido(
+            MethodArgumentTypeMismatchException ex,
+            HttpServletRequest request
+    ) {
+        log.warn("Parametro con formato invalido en {}: {}", request.getRequestURI(), ex.getName());
+        return construir(HttpStatus.BAD_REQUEST,
+                "El parametro '" + ex.getName() + "' tiene un formato invalido",
+                request, Map.of());
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ErrorResponse> manejarParametroFaltante(
+            MissingServletRequestParameterException ex,
+            HttpServletRequest request
+    ) {
+        log.warn("Parametro faltante en {}: {}", request.getRequestURI(), ex.getParameterName());
+        return construir(HttpStatus.BAD_REQUEST,
+                "El parametro '" + ex.getParameterName() + "' es obligatorio",
+                request, Map.of());
+    }
+
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ErrorResponse> manejarValidacionDeParametros(
+            HandlerMethodValidationException ex,
+            HttpServletRequest request
+    ) {
+        Map<String, String> detalles = new LinkedHashMap<>();
+        ex.getAllValidationResults().forEach(resultado -> {
+            String parametro = resultado.getMethodParameter().getParameterName();
+            resultado.getResolvableErrors().forEach(error ->
+                    detalles.putIfAbsent(
+                            parametro == null ? "parametro" : parametro,
+                            error.getDefaultMessage()));
+        });
+
+        log.warn("Error de validacion de parametros en {}: {}", request.getRequestURI(), detalles);
+        return construir(HttpStatus.BAD_REQUEST,
+                "La solicitud contiene datos invalidos", request, detalles);
     }
 
     @ExceptionHandler(Exception.class)
