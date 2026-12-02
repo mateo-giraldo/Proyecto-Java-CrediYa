@@ -6,6 +6,7 @@ import com.crediya.solicitudes.domain.exception.SolicitudInvalidaException;
 import com.crediya.solicitudes.domain.exception.TipoPrestamoNoExisteException;
 import com.crediya.solicitudes.domain.model.SolicitudPrestamo;
 import com.crediya.solicitudes.domain.model.TipoPrestamo;
+import com.crediya.solicitudes.domain.model.UsuarioAutenticado;
 import com.crediya.solicitudes.domain.port.in.RegistrarSolicitudUseCase;
 import com.crediya.solicitudes.domain.port.out.ClienteConsultaPort;
 import com.crediya.solicitudes.domain.port.out.SolicitudEventPublisherPort;
@@ -22,9 +23,11 @@ import java.time.LocalDateTime;
 /**
  * Caso de uso: registrar una solicitud de prestamo y dejarla pendiente de revision.
  *
- * Toda la operacion se ejecuta de forma imperativa y dentro de una transaccion
- * gestionada por Spring (@Transactional). Los errores de negocio se propagan como
- * excepciones de dominio y son traducidos por el manejador global de excepciones.
+ * <p>Ademas de las reglas de negocio de la HU2, aplica las reglas de la HU3:</p>
+ * <ul>
+ *   <li>El usuario autenticado debe tener rol SOLICITANTE (cliente).</li>
+ *   <li>El documento de la solicitud debe coincidir con el documento del JWT.</li>
+ * </ul>
  */
 @Service
 public class RegistrarSolicitudService implements RegistrarSolicitudUseCase {
@@ -53,16 +56,23 @@ public class RegistrarSolicitudService implements RegistrarSolicitudUseCase {
 
     @Override
     @Transactional
-    public SolicitudCreadaResponse registrar(CrearSolicitudCommand command) {
+    public SolicitudCreadaResponse registrar(CrearSolicitudCommand command,
+                                             UsuarioAutenticado usuarioAutenticado) {
         if (command == null) {
             throw new SolicitudInvalidaException("Los datos de la solicitud son obligatorios");
         }
 
+        reglasSolicitudDomainService.validarRolCliente(usuarioAutenticado);
+
         String documentoIdentidad = limpiar(command.documentoIdentidad());
         String identificadorTipoPrestamo = limpiar(command.tipoPrestamo());
 
-        log.info("Iniciando registro de solicitud de prestamo documento={} tipoPrestamo={}",
-                enmascararDocumento(documentoIdentidad), identificadorTipoPrestamo);
+        reglasSolicitudDomainService.validarSolicitudPropia(usuarioAutenticado, documentoIdentidad);
+
+        log.info("Iniciando registro de solicitud de prestamo usuarioId={} documento={} tipoPrestamo={}",
+                usuarioAutenticado.id(),
+                enmascararDocumento(documentoIdentidad),
+                identificadorTipoPrestamo);
 
         reglasSolicitudDomainService.validarDatosSolicitud(
                 documentoIdentidad, command.monto(), command.plazoMeses());

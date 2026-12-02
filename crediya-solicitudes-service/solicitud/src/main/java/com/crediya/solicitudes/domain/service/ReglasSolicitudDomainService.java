@@ -1,9 +1,12 @@
 package com.crediya.solicitudes.domain.service;
 
+import com.crediya.solicitudes.domain.exception.AccesoDenegadoException;
 import com.crediya.solicitudes.domain.exception.ClienteNoEncontradoException;
 import com.crediya.solicitudes.domain.exception.SolicitudInvalidaException;
 import com.crediya.solicitudes.domain.exception.TipoPrestamoNoExisteException;
+import com.crediya.solicitudes.domain.model.RolUsuario;
 import com.crediya.solicitudes.domain.model.TipoPrestamo;
+import com.crediya.solicitudes.domain.model.UsuarioAutenticado;
 
 import java.math.BigDecimal;
 import java.util.regex.Pattern;
@@ -18,6 +21,31 @@ public class ReglasSolicitudDomainService {
     private static final BigDecimal MONTO_MAXIMO = new BigDecimal("1000000000");
     private static final int PLAZO_MINIMO_MESES = 1;
     private static final int PLAZO_MAXIMO_MESES = 360;
+
+    /**
+     * HU3: solo un cliente (rol SOLICITANTE) puede crear solicitudes.
+     */
+    public void validarRolCliente(UsuarioAutenticado usuarioAutenticado) {
+        if (usuarioAutenticado == null
+                || usuarioAutenticado.rol() != RolUsuario.SOLICITANTE) {
+            throw new AccesoDenegadoException(
+                    "Solo los clientes pueden registrar solicitudes de prestamo");
+        }
+    }
+
+    /**
+     * HU3: el documento de la solicitud debe ser el mismo del usuario autenticado.
+     * No se confia en el documento enviado en el cuerpo sin cotejarlo con el JWT.
+     */
+    public void validarSolicitudPropia(UsuarioAutenticado usuarioAutenticado,
+                                       String documentoIdentidad) {
+        if (usuarioAutenticado == null
+                || usuarioAutenticado.documentoIdentidad() == null
+                || !usuarioAutenticado.documentoIdentidad().equals(documentoIdentidad)) {
+            throw new AccesoDenegadoException(
+                    "Solo puede registrar solicitudes de prestamo para su propio documento de identidad");
+        }
+    }
 
     public void validarDatosSolicitud(String documentoIdentidad, BigDecimal monto, Integer plazoMeses) {
         if (documentoIdentidad == null || documentoIdentidad.isBlank()) {

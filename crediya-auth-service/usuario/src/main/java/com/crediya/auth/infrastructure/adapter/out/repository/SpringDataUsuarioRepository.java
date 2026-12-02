@@ -3,6 +3,8 @@ package com.crediya.auth.infrastructure.adapter.out.repository;
 import com.crediya.auth.infrastructure.adapter.out.persistence.entity.UsuarioEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.Optional;
+
 /**
  * Repositorio de Spring Data JPA.
  *
@@ -12,4 +14,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface SpringDataUsuarioRepository extends JpaRepository<UsuarioEntity, Long> {
 
     boolean existsByCorreoElectronico(String correoElectronico);
+
+    boolean existsByDocumentoIdentidad(String documentoIdentidad);
+
+    Optional<UsuarioEntity> findByCorreoElectronico(String correoElectronico);
 }

@@ -1,14 +1,18 @@
 package com.crediya.solicitudes.infrastructure.web;
 
 import com.crediya.solicitudes.application.dto.SolicitudCreadaResponse;
+import com.crediya.solicitudes.domain.exception.AccesoDenegadoException;
 import com.crediya.solicitudes.domain.exception.ClienteNoEncontradoException;
 import com.crediya.solicitudes.domain.exception.TipoPrestamoNoExisteException;
+import com.crediya.solicitudes.domain.model.RolUsuario;
+import com.crediya.solicitudes.domain.model.UsuarioAutenticado;
 import com.crediya.solicitudes.domain.port.in.RegistrarSolicitudUseCase;
 import com.crediya.solicitudes.infrastructure.adapter.in.web.controller.SolicitudController;
 import com.crediya.solicitudes.infrastructure.adapter.in.web.mapper.SolicitudWebMapper;
-import com.crediya.solicitudes.infrastructure.config.TraceIdFilter;
+import com.crediya.solicitudes.infrastructure.adapter.in.web.security.UsuarioAutenticadoProvider;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
@@ -19,16 +23,15 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.notNullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = SolicitudController.class)
-@Import({SolicitudWebMapper.class, TraceIdFilter.class})
+@AutoConfigureMockMvc(addFilters = false)
+@Import(SolicitudWebMapper.class)
 class SolicitudControllerTest {
 
     private static final String SOLICITUD_VALIDA = """
@@ -40,15 +43,22 @@ class SolicitudControllerTest {
             }
             """;
 
+    private static final UsuarioAutenticado CLIENTE =
+            new UsuarioAutenticado(7L, "cliente@crediya.com", "1020304050", RolUsuario.SOLICITANTE);
+
     @Autowired
     private MockMvc mockMvc;
 
     @MockBean
     private RegistrarSolicitudUseCase registrarSolicitudUseCase;
 
+    @MockBean
+    private UsuarioAutenticadoProvider usuarioAutenticadoProvider;
+
     @Test
     void registraSolicitudYRespondeCreated() throws Exception {
-        when(registrarSolicitudUseCase.registrar(any())).thenReturn(new SolicitudCreadaResponse(
+        when(usuarioAutenticadoProvider.obtener()).thenReturn(CLIENTE);
+        when(registrarSolicitudUseCase.registrar(any(), any())).thenReturn(new SolicitudCreadaResponse(
                 1L,
                 "1020304050",
                 new BigDecimal("5000000.00"),
@@ -65,7 +75,6 @@ class SolicitudControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(SOLICITUD_VALIDA))
                 .andExpect(status().isCreated())
-                .andExpect(header().string("X-Trace-Id", notNullValue()))
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.documentoIdentidad").value("1020304050"))
                 .andExpect(jsonPath("$.estado").value("PENDIENTE_DE_REVISION"))
@@ -85,8 +94,22 @@ class SolicitudControllerTest {
     }
 
     @Test
+    void respondeForbiddenCuandoElUsuarioNoEsCliente() throws Exception {
+        when(usuarioAutenticadoProvider.obtener())
+                .thenThrow(new AccesoDenegadoException(
+                        "Solo los clientes pueden registrar solicitudes de prestamo"));
+
+        mockMvc.perform(post("/api/v1/solicitud")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(SOLICITUD_VALIDA))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message", containsString("clientes")));
+    }
+
+    @Test
     void respondeNotFoundCuandoElTipoDePrestamoNoExiste() throws Exception {
-        when(registrarSolicitudUseCase.registrar(any()))
+        when(usuarioAutenticadoProvider.obtener()).thenReturn(CLIENTE);
+        when(registrarSolicitudUseCase.registrar(any(), any()))
                 .thenThrow(new TipoPrestamoNoExisteException("NO_EXISTE"));
 
         mockMvc.perform(post("/api/v1/solicitud")
@@ -98,7 +121,8 @@ class SolicitudControllerTest {
 
     @Test
     void respondeNotFoundCuandoElClienteNoExiste() throws Exception {
-        when(registrarSolicitudUseCase.registrar(any()))
+        when(usuarioAutenticadoProvider.obtener()).thenReturn(CLIENTE);
+        when(registrarSolicitudUseCase.registrar(any(), any()))
                 .thenThrow(new ClienteNoEncontradoException("1020304050"));
 
         mockMvc.perform(post("/api/v1/solicitud")

@@ -2,6 +2,9 @@ package com.crediya.solicitudes.infrastructure.web;
 
 import com.crediya.solicitudes.infrastructure.adapter.out.persistence.entity.SolicitudEntity;
 import com.crediya.solicitudes.infrastructure.adapter.out.persistence.repository.SpringDataSolicitudRepository;
+import com.crediya.solicitudes.infrastructure.config.JwtProperties;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -10,6 +13,10 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
+import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Date;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -37,9 +44,13 @@ class SolicitudIntegrationTest {
     @Autowired
     private SpringDataSolicitudRepository springDataSolicitudRepository;
 
+    @Autowired
+    private JwtProperties jwtProperties;
+
     @Test
     void registraSolicitudConDatosValidosYPersisteEnH2() throws Exception {
         mockMvc.perform(post("/api/v1/solicitud")
+                        .header("Authorization", "Bearer " + token("1234567890", "SOLICITANTE"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -62,10 +73,76 @@ class SolicitudIntegrationTest {
     }
 
     @Test
+    void rechazaSolicitudSinToken() throws Exception {
+        mockMvc.perform(post("/api/v1/solicitud")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "documentoIdentidad": "1234567890",
+                                  "monto": 3500000,
+                                  "plazoMeses": 18,
+                                  "tipoPrestamo": "PERSONAL"
+                                }
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value(containsString("iniciar sesion")));
+    }
+
+    @Test
+    void rechazaTokenDeAdministrador() throws Exception {
+        mockMvc.perform(post("/api/v1/solicitud")
+                        .header("Authorization", "Bearer " + token("1234567890", "ADMINISTRADOR"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "documentoIdentidad": "1234567890",
+                                  "monto": 3500000,
+                                  "plazoMeses": 18,
+                                  "tipoPrestamo": "PERSONAL"
+                                }
+                                """))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void rechazaSolicitudParaUnDocumentoDistintoAlDelToken() throws Exception {
+        mockMvc.perform(post("/api/v1/solicitud")
+                        .header("Authorization", "Bearer " + token("1020304050", "SOLICITANTE"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "documentoIdentidad": "1234567890",
+                                  "monto": 3500000,
+                                  "plazoMeses": 18,
+                                  "tipoPrestamo": "PERSONAL"
+                                }
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(containsString("propio documento")));
+    }
+
+    @Test
+    void rechazaTokenConFirmaInvalida() throws Exception {
+        mockMvc.perform(post("/api/v1/solicitud")
+                        .header("Authorization", "Bearer token.invalido")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "documentoIdentidad": "1234567890",
+                                  "monto": 3500000,
+                                  "plazoMeses": 18,
+                                  "tipoPrestamo": "PERSONAL"
+                                }
+                                """))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void rechazaTipoPrestamoQueNoExisteSinPersistir() throws Exception {
         long antes = springDataSolicitudRepository.count();
 
         mockMvc.perform(post("/api/v1/solicitud")
+                        .header("Authorization", "Bearer " + token("1020304050", "SOLICITANTE"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -84,6 +161,7 @@ class SolicitudIntegrationTest {
     @Test
     void rechazaClienteQueNoExiste() throws Exception {
         mockMvc.perform(post("/api/v1/solicitud")
+                        .header("Authorization", "Bearer " + token("9999999999", "SOLICITANTE"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -100,6 +178,7 @@ class SolicitudIntegrationTest {
     @Test
     void rechazaSolicitudConDatosInvalidos() throws Exception {
         mockMvc.perform(post("/api/v1/solicitud")
+                        .header("Authorization", "Bearer " + token("1234567890", "SOLICITANTE"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -111,5 +190,25 @@ class SolicitudIntegrationTest {
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400));
+    }
+
+    /**
+     * Genera un token con la misma firma que usa el microservicio de autenticacion.
+     */
+    private String token(String documento, String rol) {
+        SecretKey clave = Keys.hmacShaKeyFor(
+                jwtProperties.secret().getBytes(StandardCharsets.UTF_8));
+        Instant ahora = Instant.now();
+
+        return Jwts.builder()
+                .issuer("crediya-auth")
+                .subject("test@crediya.com")
+                .claim("uid", "7")
+                .claim("documento", documento)
+                .claim("rol", rol)
+                .issuedAt(Date.from(ahora))
+                .expiration(Date.from(ahora.plusSeconds(3600)))
+                .signWith(clave)
+                .compact();
     }
 }

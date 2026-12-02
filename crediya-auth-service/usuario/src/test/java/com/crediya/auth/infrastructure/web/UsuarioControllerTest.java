@@ -7,6 +7,7 @@ import com.crediya.auth.infrastructure.adapter.in.web.controller.UsuarioControll
 import com.crediya.auth.infrastructure.adapter.in.web.mapper.UsuarioWebMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
@@ -21,6 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(UsuarioController.class)
+@AutoConfigureMockMvc(addFilters = false)
 @Import(UsuarioWebMapper.class)
 class UsuarioControllerTest {
 
@@ -38,7 +40,9 @@ class UsuarioControllerTest {
               "direccion": "Calle 10 # 20-30",
               "telefono": "3001234567",
               "correoElectronico": "ana@correo.com",
-              "salarioBase": 2500000.00
+              "documentoIdentidad": "1234567890",
+              "salarioBase": 2500000.00,
+              "clave": "Clave123*"
             }
             """;
 
@@ -46,7 +50,7 @@ class UsuarioControllerTest {
     void registraUsuarioYDevuelve201() throws Exception {
         when(registrarUsuarioUseCase.registrar(any())).thenReturn(new UsuarioRegistradoResponse(
                 1L, "Ana Maria", "Perez Gomez", "ana@correo.com",
-                "SOLICITANTE", "Usuario registrado exitosamente"));
+                "1234567890", "SOLICITANTE", "Usuario registrado exitosamente"));
 
         mockMvc.perform(post("/api/v1/usuarios")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -54,6 +58,7 @@ class UsuarioControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.correoElectronico").value("ana@correo.com"))
+                .andExpect(jsonPath("$.documentoIdentidad").value("1234567890"))
                 .andExpect(jsonPath("$.rol").value("SOLICITANTE"));
     }
 
@@ -64,7 +69,9 @@ class UsuarioControllerTest {
                   "nombres": " ",
                   "apellidos": "Perez Gomez",
                   "correoElectronico": "correo-invalido",
-                  "salarioBase": 20000000
+                  "documentoIdentidad": "ABC",
+                  "salarioBase": 20000000,
+                  "clave": "corta"
                 }
                 """;
 
@@ -75,7 +82,9 @@ class UsuarioControllerTest {
                 .andExpect(jsonPath("$.message").value("La solicitud contiene datos invalidos"))
                 .andExpect(jsonPath("$.detalles.nombres").exists())
                 .andExpect(jsonPath("$.detalles.correoElectronico").exists())
-                .andExpect(jsonPath("$.detalles.salarioBase").exists());
+                .andExpect(jsonPath("$.detalles.documentoIdentidad").exists())
+                .andExpect(jsonPath("$.detalles.salarioBase").exists())
+                .andExpect(jsonPath("$.detalles.clave").exists());
 
         verifyNoInteractions(registrarUsuarioUseCase);
     }

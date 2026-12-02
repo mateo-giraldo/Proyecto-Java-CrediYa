@@ -1,7 +1,11 @@
 package com.crediya.auth.infrastructure.adapter.in.web.advice;
 
+import com.crediya.auth.domain.exception.ClienteNoAutorizadoException;
 import com.crediya.auth.domain.exception.CorreoDuplicadoException;
+import com.crediya.auth.domain.exception.CredencialesInvalidasException;
 import com.crediya.auth.domain.exception.DatoInvalidoException;
+import com.crediya.auth.domain.exception.DocumentoDuplicadoException;
+import com.crediya.auth.domain.exception.TokenInvalidoException;
 import com.crediya.auth.infrastructure.adapter.in.web.dto.ErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
@@ -10,6 +14,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -54,6 +60,45 @@ public class GlobalExceptionHandler {
                                                                 HttpServletRequest request) {
         log.warn("Correo duplicado en {}: {}", request.getRequestURI(), ex.getMessage());
         return construir(HttpStatus.CONFLICT, ex.getMessage(), request, Map.of());
+    }
+
+    @ExceptionHandler(DocumentoDuplicadoException.class)
+    public ResponseEntity<ErrorResponse> manejarDocumentoDuplicado(DocumentoDuplicadoException ex,
+                                                                   HttpServletRequest request) {
+        log.warn("Documento duplicado en {}: {}", request.getRequestURI(), ex.getMessage());
+        return construir(HttpStatus.CONFLICT, ex.getMessage(), request, Map.of());
+    }
+
+    @ExceptionHandler(CredencialesInvalidasException.class)
+    public ResponseEntity<ErrorResponse> manejarCredencialesInvalidas(CredencialesInvalidasException ex,
+                                                                      HttpServletRequest request) {
+        log.warn("Credenciales invalidas en {}: {}", request.getRequestURI(), ex.getMessage());
+        return construir(HttpStatus.UNAUTHORIZED, ex.getMessage(), request, Map.of());
+    }
+
+    @ExceptionHandler(TokenInvalidoException.class)
+    public ResponseEntity<ErrorResponse> manejarTokenInvalido(TokenInvalidoException ex,
+                                                              HttpServletRequest request) {
+        log.warn("Token invalido en {}: {}", request.getRequestURI(), ex.getMessage());
+        return construir(HttpStatus.UNAUTHORIZED, ex.getMessage(), request, Map.of());
+    }
+
+    @ExceptionHandler({ClienteNoAutorizadoException.class, AccessDeniedException.class})
+    public ResponseEntity<ErrorResponse> manejarAccesoDenegado(RuntimeException ex,
+                                                               HttpServletRequest request) {
+        log.warn("Acceso denegado en {}: {}", request.getRequestURI(), ex.getMessage());
+        String mensaje = ex instanceof ClienteNoAutorizadoException
+                ? ex.getMessage()
+                : "No tiene permisos para realizar esta operacion";
+        return construir(HttpStatus.FORBIDDEN, mensaje, request, Map.of());
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ErrorResponse> manejarNoAutenticado(AuthenticationException ex,
+                                                              HttpServletRequest request) {
+        log.warn("Solicitud no autenticada en {}: {}", request.getRequestURI(), ex.getMessage());
+        return construir(HttpStatus.UNAUTHORIZED,
+                "Debe iniciar sesion para acceder a este recurso", request, Map.of());
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

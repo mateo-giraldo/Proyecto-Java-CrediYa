@@ -1,12 +1,38 @@
 # CrediYa - Microservicio de Solicitudes
 
-Implementación de la historia **Registrar una solicitud de préstamo** con Spring Boot
-imperativo (Spring MVC), JPA y una base de datos H2 local. No se usa WebFlux.
+Implementación de la historia **Registrar una solicitud de préstamo** (HU2) con las
+restricciones de autenticación de la **HU3**. Spring Boot imperativo (Spring MVC), JPA y
+H2 local. No se usa WebFlux.
+
+## Seguridad (HU3)
+
+- Todos los endpoints requieren un token JWT emitido por el microservicio de autenticación:
+  `Authorization: Bearer <token>`.
+- Solo un usuario con rol `SOLICITANTE` (cliente) puede registrar solicitudes.
+- El documento del cuerpo debe coincidir con el documento del token. Un cliente **no puede**
+  crear solicitudes para otra persona.
+- La validación se aplica en tres capas:
+  1. Cadena de Spring Security (`POST /api/v1/solicitud` exige rol `SOLICITANTE`).
+  2. `@PreAuthorize` en el controlador.
+  3. Regla de negocio en `RegistrarSolicitudService` / `ReglasSolicitudDomainService`.
+- Los errores de autenticación (401) y autorización (403) se devuelven con el mismo JSON
+  uniforme del resto de la API.
+
+El secreto JWT debe coincidir con el del microservicio de autenticación:
+
+```yaml
+crediya:
+  security:
+    jwt:
+      secret: ${JWT_SECRET:crediya-jwt-secret-key-2026-change-me-in-production-please}
+      expiration-minutes: ${JWT_EXPIRATION_MINUTES:60}
+```
 
 ## Endpoint
 
 ```http
 POST /api/v1/solicitud
+Authorization: Bearer <token>
 Content-Type: application/json
 ```
 
@@ -14,7 +40,7 @@ Content-Type: application/json
 
 ```json
 {
-  "documentoIdentidad": "1020304050",
+  "documentoIdentidad": "1234567890",
   "monto": 5000000,
   "plazoMeses": 24,
   "tipoPrestamo": "LIBRE_INVERSION"
@@ -29,7 +55,7 @@ También se aceptan los alias `documento_identidad`, `documento`, `monto_solicit
 ```json
 {
   "id": 1,
-  "documentoIdentidad": "1020304050",
+  "documentoIdentidad": "1234567890",
   "monto": 5000000,
   "plazoMeses": 24,
   "tipoPrestamo": "LIBRE_INVERSION",
@@ -41,10 +67,20 @@ También se aceptan los alias `documento_identidad`, `documento`, `monto_solicit
 }
 ```
 
+### Errores esperados
+
+| Situación | HTTP |
+|---|---|
+| Token ausente, alterado o expirado | 401 |
+| Usuario con rol distinto de `SOLICITANTE` | 403 |
+| Documento distinto al del token | 403 |
+| Datos inválidos | 400 |
+| Cliente o tipo de préstamo inexistente | 404 |
+
 ## Validaciones
 
-- `documentoIdentidad`: obligatorio, entre 6 y 12 dígitos numéricos y debe existir un
-  cliente activo en el catálogo local.
+- `documentoIdentidad`: obligatorio, entre 6 y 12 dígitos numéricos, debe coincidir con el
+  documento del token y debe existir un cliente activo en el catálogo local.
 - `monto`: obligatorio, mayor que cero, máximo 1.000.000.000 y dos decimales.
 - `plazoMeses`: obligatorio, entre 1 y 360 meses.
 - `tipoPrestamo`: obligatorio y debe corresponder a un tipo de préstamo existente y activo.
@@ -72,6 +108,9 @@ También se aceptan los alias `documento_identidad`, `documento`, `monto_solicit
 | `1098765432` | Laura Sofía Gómez |
 | `1234567890` | Cliente Prueba |
 
+> El usuario `cliente@crediya.com` del microservicio de autenticación tiene el documento
+> `1234567890`, por lo que puede crear solicitudes para ese cliente sin configuración extra.
+
 ## Ejecución local
 
 Requiere JDK 17 y Maven. Desde `crediya-solicitudes-service`:
@@ -86,9 +125,6 @@ O desde `crediya-solicitudes-service/solicitud`:
 mvn spring-boot:run
 ```
 
-Si las dependencias ya están en el repositorio Maven local, se puede agregar `-o`
-para compilar sin conexión.
-
 La aplicación queda disponible en `http://localhost:8081`:
 
 - Swagger UI: `http://localhost:8081/swagger-ui.html`
@@ -100,14 +136,30 @@ La aplicación queda disponible en `http://localhost:8081`:
 
 La base de datos se crea automáticamente en `solicitud/data/` mediante Flyway.
 
-## Prueba rápida
+## Prueba rápida (flujo completo)
+
+1. Inicia el microservicio de autenticación (`http://localhost:8080`).
+2. Inicia este microservicio (`http://localhost:8081`).
+3. Obtén un token:
+
+```bash
+TOKEN=$(curl -s -X POST http://localhost:8080/api/v1/login \
+  -H "Content-Type: application/json" \
+  -d '{"correoElectronico":"cliente@crediya.com","clave":"Cliente123*"}' \
+  | jq -r '.token')
+```
+
+4. Crea la solicitud:
 
 ```bash
 curl -i -X POST http://localhost:8081/api/v1/solicitud \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $TOKEN" \
   -H "X-Trace-Id: prueba-123" \
-  -d '{"documentoIdentidad":"1020304050","monto":5000000,"plazoMeses":24,"tipoPrestamo":"LIBRE_INVERSION"}'
+  -d '{"documentoIdentidad":"1234567890","monto":5000000,"plazoMeses":24,"tipoPrestamo":"LIBRE_INVERSION"}'
 ```
+
+También puedes usar el frontend en `http://localhost:8080/`.
 
 ## Manejo de errores y trazabilidad
 
@@ -124,5 +176,7 @@ curl -i -X POST http://localhost:8081/api/v1/solicitud \
 mvn test
 ```
 
-Incluye pruebas unitarias de reglas de negocio, del caso de uso, del controlador y una
-prueba de integración con H2 y Flyway.
+Incluye pruebas unitarias de reglas de negocio (incluidas las de rol y propiedad del
+documento), del caso de uso, del controlador (rol no cliente, documento ajeno, errores de
+validación) y una prueba de integración con H2, Flyway y tokens JWT reales (401 sin token,
+403 con rol incorrecto o documento ajeno, 201 con cliente válido).

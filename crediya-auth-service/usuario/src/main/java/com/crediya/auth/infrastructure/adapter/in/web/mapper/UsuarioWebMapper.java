@@ -19,7 +19,9 @@ public class UsuarioWebMapper {
                 request.direccion(),
                 request.telefono(),
                 request.correoElectronico(),
-                request.salarioBase()
+                request.documentoIdentidad(),
+                request.salarioBase(),
+                request.clave()
         );
     }
 }

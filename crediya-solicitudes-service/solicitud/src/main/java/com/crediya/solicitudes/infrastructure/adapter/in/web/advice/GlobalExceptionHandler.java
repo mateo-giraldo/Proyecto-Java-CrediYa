@@ -1,5 +1,6 @@
 package com.crediya.solicitudes.infrastructure.adapter.in.web.advice;
 
+import com.crediya.solicitudes.domain.exception.AccesoDenegadoException;
 import com.crediya.solicitudes.domain.exception.ClienteNoEncontradoException;
 import com.crediya.solicitudes.domain.exception.SolicitudInvalidaException;
 import com.crediya.solicitudes.domain.exception.TipoPrestamoNoExisteException;
@@ -12,6 +13,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -91,6 +94,35 @@ public class GlobalExceptionHandler {
     ) {
         log.warn("Cliente no encontrado en {}: {}", request.getRequestURI(), ex.getMessage());
         return construir(HttpStatus.NOT_FOUND, ex.getMessage(), request, Map.of());
+    }
+
+    @ExceptionHandler(AccesoDenegadoException.class)
+    public ResponseEntity<ErrorResponse> manejarAccesoDenegado(
+            AccesoDenegadoException ex,
+            HttpServletRequest request
+    ) {
+        log.warn("Acceso denegado en {}: {}", request.getRequestURI(), ex.getMessage());
+        return construir(HttpStatus.FORBIDDEN, ex.getMessage(), request, Map.of());
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> manejarAccessDenied(
+            AccessDeniedException ex,
+            HttpServletRequest request
+    ) {
+        log.warn("Acceso denegado por seguridad en {}: {}", request.getRequestURI(), ex.getMessage());
+        return construir(HttpStatus.FORBIDDEN,
+                "No tiene permisos para realizar esta operacion", request, Map.of());
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ErrorResponse> manejarNoAutenticado(
+            AuthenticationException ex,
+            HttpServletRequest request
+    ) {
+        log.warn("Solicitud no autenticada en {}: {}", request.getRequestURI(), ex.getMessage());
+        return construir(HttpStatus.UNAUTHORIZED,
+                "Debe iniciar sesion para acceder a este recurso", request, Map.of());
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

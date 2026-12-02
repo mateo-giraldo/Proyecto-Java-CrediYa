@@ -23,10 +23,16 @@ import java.time.LocalDate;
 @Entity
 @Table(
         name = "usuarios",
-        uniqueConstraints = @UniqueConstraint(
-                name = "uk_usuarios_correo_electronico",
-                columnNames = "correo_electronico"
-        )
+        uniqueConstraints = {
+                @UniqueConstraint(
+                        name = "uk_usuarios_correo_electronico",
+                        columnNames = "correo_electronico"
+                ),
+                @UniqueConstraint(
+                        name = "uk_usuarios_documento_identidad",
+                        columnNames = "documento_identidad"
+                )
+        }
 )
 public class UsuarioEntity {
 
@@ -52,8 +58,14 @@ public class UsuarioEntity {
     @Column(name = "correo_electronico", nullable = false, length = 150)
     private String correoElectronico;
 
+    @Column(name = "documento_identidad", nullable = false, length = 15)
+    private String documentoIdentidad;
+
     @Column(name = "salario_base", nullable = false, precision = 12, scale = 2)
     private BigDecimal salarioBase;
+
+    @Column(name = "clave_hash", nullable = false, length = 100)
+    private String claveHash;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "rol", nullable = false, length = 30)
@@ -72,7 +84,9 @@ public class UsuarioEntity {
                          String direccion,
                          String telefono,
                          String correoElectronico,
+                         String documentoIdentidad,
                          BigDecimal salarioBase,
+                         String claveHash,
                          Rol rol) {
         this.id = id;
         this.nombres = nombres;
@@ -81,7 +95,9 @@ public class UsuarioEntity {
         this.direccion = direccion;
         this.telefono = telefono;
         this.correoElectronico = correoElectronico;
+        this.documentoIdentidad = documentoIdentidad;
         this.salarioBase = salarioBase;
+        this.claveHash = claveHash;
         this.rol = rol;
     }
 
@@ -141,12 +157,28 @@ public class UsuarioEntity {
         this.correoElectronico = correoElectronico;
     }
 
+    public String getDocumentoIdentidad() {
+        return documentoIdentidad;
+    }
+
+    public void setDocumentoIdentidad(String documentoIdentidad) {
+        this.documentoIdentidad = documentoIdentidad;
+    }
+
     public BigDecimal getSalarioBase() {
         return salarioBase;
     }
 
     public void setSalarioBase(BigDecimal salarioBase) {
         this.salarioBase = salarioBase;
+    }
+
+    public String getClaveHash() {
+        return claveHash;
+    }
+
+    public void setClaveHash(String claveHash) {
+        this.claveHash = claveHash;
     }
 
     public Rol getRol() {

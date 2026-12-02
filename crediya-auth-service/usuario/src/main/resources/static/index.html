@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CrediYa - Autenticación y solicitudes</title>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="cabecera">
+    <div class="marca">
+        <span class="logo">C</span>
+        <div>
+            <h1>CrediYa</h1>
+            <p>Autenticación, usuarios y solicitudes de préstamo</p>
+        </div>
+    </div>
+    <div class="estado-servicios" id="estadoServicios" title="Servicios consultados por el frontend">
+        <span class="punto"></span>
+        <span>Autenticación: 8080 · Solicitudes: 8081</span>
+    </div>
+</header>
+
+<main class="contenedor">
+
+    <!-- ================= LOGIN ================= -->
+    <section class="tarjeta login" id="vistaLogin">
+        <div class="tarjeta-encabezado">
+            <h2>Iniciar sesión</h2>
+            <p>Ingresa con tu correo y clave. El token JWT se usa para las demás operaciones.</p>
+        </div>
+
+        <form id="formLogin" novalidate>
+            <label for="loginCorreo">Correo electrónico</label>
+            <input id="loginCorreo" name="correoElectronico" type="email" autocomplete="username"
+                   placeholder="cliente@crediya.com" required>
+
+            <label for="loginClave">Clave</label>
+            <div class="campo-clave">
+                <input id="loginClave" name="clave" type="password" autocomplete="current-password"
+                       placeholder="Tu clave" required minlength="8" maxlength="72">
+                <button type="button" class="boton-ojo" id="verClave" aria-label="Mostrar u ocultar clave">Ver</button>
+            </div>
+
+            <button type="submit" class="boton primario" id="botonLogin">Entrar</button>
+        </form>
+
+        <div class="separador"><span>Credenciales de demostración</span></div>
+
+        <div class="cuentas-demo">
+            <button type="button" class="boton demo" data-correo="cliente@crediya.com" data-clave="Cliente123*">
+                <strong>Cliente</strong>
+                <span>cliente@crediya.com</span>
+            </button>
+            <button type="button" class="boton demo" data-correo="asesor@crediya.com" data-clave="Asesor123*">
+                <strong>Asesor</strong>
+                <span>asesor@crediya.com</span>
+            </button>
+            <button type="button" class="boton demo" data-correo="admin@crediya.com" data-clave="Admin123*">
+                <strong>Administrador</strong>
+                <span>admin@crediya.com</span>
+            </button>
+        </div>
+    </section>
+
+    <!-- ================= SESION ================= -->
+    <section class="tarjeta sesion oculto" id="vistaSesion">
+        <div class="tarjeta-encabezado con-accion">
+            <div>
+                <h2>Sesión activa</h2>
+                <p id="sesionResumen">—</p>
+            </div>
+            <button type="button" class="boton secundario" id="botonSalir">Cerrar sesión</button>
+        </div>
+
+        <dl class="detalles-sesion">
+            <div><dt>Usuario</dt><dd id="datoNombres">—</dd></div>
+            <div><dt>Correo</dt><dd id="datoCorreo">—</dd></div>
+            <div><dt>Documento</dt><dd id="datoDocumento">—</dd></div>
+            <div><dt>Rol</dt><dd><span class="insignia" id="datoRol">—</span></dd></div>
+        </dl>
+
+        <div class="token-caja">
+            <label for="tokenVisible">Token JWT</label>
+            <textarea id="tokenVisible" readonly rows="3" spellcheck="false"></textarea>
+            <div class="fila-botones">
+                <button type="button" class="boton secundario pequeno" id="botonCopiarToken">Copiar token</button>
+                <span class="ayuda" id="tokenExpira">—</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- ================= REGISTRAR CLIENTE ================= -->
+    <section class="tarjeta oculto" id="vistaRegistro">
+        <div class="tarjeta-encabezado">
+            <h2>Registrar cliente</h2>
+            <p>Solo disponible para usuarios con rol <strong>ADMINISTRADOR</strong> o <strong>ASESOR</strong>.
+                El nuevo usuario siempre se crea con rol SOLICITANTE.</p>
+        </div>
+
+        <form id="formRegistro" novalidate>
+            <div class="rejilla dos">
+                <div>
+                    <label for="regNombres">Nombres</label>
+                    <input id="regNombres" name="nombres" type="text" maxlength="100" required>
+                </div>
+                <div>
+                    <label for="regApellidos">Apellidos</label>
+                    <input id="regApellidos" name="apellidos" type="text" maxlength="100" required>
+                </div>
+            </div>
+
+            <div class="rejilla dos">
+                <div>
+                    <label for="regDocumento">Documento de identidad</label>
+                    <input id="regDocumento" name="documentoIdentidad" type="text" inputmode="numeric"
+                           pattern="[0-9]{6,12}" placeholder="1234567890" required>
+                </div>
+                <div>
+                    <label for="regFecha">Fecha de nacimiento</label>
+                    <input id="regFecha" name="fechaNacimiento" type="date">
+                </div>
+            </div>
+
+            <div class="rejilla dos">
+                <div>
+                    <label for="regCorreo">Correo electrónico</label>
+                    <input id="regCorreo" name="correoElectronico" type="email" maxlength="150" required>
+                </div>
+                <div>
+                    <label for="regTelefono">Teléfono</label>
+                    <input id="regTelefono" name="telefono" type="tel" maxlength="30">
+                </div>
+            </div>
+
+            <label for="regDireccion">Dirección</label>
+            <input id="regDireccion" name="direccion" type="text" maxlength="255">
+
+            <div class="rejilla dos">
+                <div>
+                    <label for="regSalario">Salario base</label>
+                    <input id="regSalario" name="salarioBase" type="number" min="0" max="15000000"
+                           step="0.01" placeholder="2500000" required>
+                </div>
+                <div>
+                    <label for="regClave">Clave inicial</label>
+                    <input id="regClave" name="clave" type="password" minlength="8" maxlength="72"
+                           placeholder="Mínimo 8, una letra y un número" required>
+                </div>
+            </div>
+
+            <p class="ayuda">La clave debe tener entre 8 y 72 caracteres, al menos una letra y un número.</p>
+
+            <button type="submit" class="boton primario" id="botonRegistro">Registrar cliente</button>
+        </form>
+    </section>
+
+    <!-- ================= SOLICITUD ================= -->
+    <section class="tarjeta oculto" id="vistaSolicitud">
+        <div class="tarjeta-encabezado">
+            <h2>Solicitar préstamo</h2>
+            <p>Solo disponible para clientes (<strong>SOLICITANTE</strong>). El documento debe coincidir con el
+                del usuario autenticado; el backend lo valida contra el token.</p>
+        </div>
+
+        <form id="formSolicitud" novalidate>
+            <div class="rejilla dos">
+                <div>
+                    <label for="solDocumento">Documento de identidad</label>
+                    <input id="solDocumento" name="documentoIdentidad" type="text" inputmode="numeric"
+                           pattern="[0-9]{6,12}" required>
+                    <p class="ayuda">Se completa con el documento de tu sesión.</p>
+                </div>
+                <div>
+                    <label for="solTipo">Tipo de préstamo</label>
+                    <select id="solTipo" name="tipoPrestamo" required>
+                        <option value="LIBRE_INVERSION">Libre inversión</option>
+                        <option value="PERSONAL">Personal</option>
+                        <option value="VEHICULO">Vehículo</option>
+                        <option value="VIVIENDA">Vivienda</option>
+                        <option value="EDUCATIVO">Educativo</option>
+                        <option value="MICROCREDITO">Microcrédito</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="rejilla dos">
+                <div>
+                    <label for="solMonto">Monto solicitado (COP)</label>
+                    <input id="solMonto" name="monto" type="number" min="1" max="1000000000" step="0.01"
+                           placeholder="5000000" required>
+                </div>
+                <div>
+                    <label for="solPlazo">Plazo (meses)</label>
+                    <input id="solPlazo" name="plazoMeses" type="number" min="1" max="360"
+                           placeholder="24" required>
+                </div>
+            </div>
+
+            <button type="submit" class="boton primario" id="botonSolicitud">Enviar solicitud</button>
+        </form>
+    </section>
+
+    <!-- ================= RESULTADO ================= -->
+    <section class="tarjeta resultado" id="vistaResultado">
+        <div class="tarjeta-encabezado con-accion">
+            <div>
+                <h2>Respuesta del servidor</h2>
+                <p>Aquí se muestran los mensajes de éxito o error de la API.</p>
+            </div>
+            <button type="button" class="boton secundario pequeno" id="botonLimpiar">Limpiar</button>
+        </div>
+        <div class="consola" id="consola" aria-live="polite">
+            <p class="consola-vacia">Aún no hay operaciones. Inicia sesión para comenzar.</p>
+        </div>
+    </section>
+</main>
+
+<footer class="pie">
+    <span>CrediYa · HU3 · Spring Boot imperativo + JWT</span>
+    <span>Swagger: <a href="http://localhost:8080/swagger-ui.html" target="_blank" rel="noopener">Auth</a> ·
+        <a href="http://localhost:8081/swagger-ui.html" target="_blank" rel="noopener">Solicitudes</a></span>
+</footer>
+
+<script src="/app.js"></script>
+</body>
+</html>

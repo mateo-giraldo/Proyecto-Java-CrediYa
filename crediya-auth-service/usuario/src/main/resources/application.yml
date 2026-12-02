@@ -25,6 +25,15 @@ spring:
 server:
   port: 8080
 
+# Configuracion de autenticacion JWT.
+# El secreto debe ser el MISMO en el microservicio de solicitudes y en produccion
+# debe inyectarse por variable de entorno, nunca dejarse en el repositorio.
+crediya:
+  security:
+    jwt:
+      secret: ${JWT_SECRET:crediya-jwt-secret-key-2026-change-me-in-production-please}
+      expiration-minutes: ${JWT_EXPIRATION_MINUTES:60}
+
 springdoc:
   swagger-ui:
     path: /swagger-ui.html

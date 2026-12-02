@@ -21,7 +21,9 @@ public final class UsuarioPersistenceMapper {
                 usuario.direccion(),
                 usuario.telefono(),
                 usuario.correoElectronico(),
+                usuario.documentoIdentidad(),
                 usuario.salarioBase(),
+                usuario.claveHash(),
                 usuario.rol()
         );
     }
@@ -35,7 +37,9 @@ public final class UsuarioPersistenceMapper {
                 entity.getDireccion(),
                 entity.getTelefono(),
                 entity.getCorreoElectronico(),
+                entity.getDocumentoIdentidad(),
                 entity.getSalarioBase(),
+                entity.getClaveHash(),
                 entity.getRol()
         );
     }

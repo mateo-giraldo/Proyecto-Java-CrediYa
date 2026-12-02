@@ -6,6 +6,7 @@ import com.crediya.auth.domain.exception.DatoInvalidoException;
 import com.crediya.auth.domain.model.Rol;
 import com.crediya.auth.domain.model.Usuario;
 import com.crediya.auth.domain.port.in.RegistrarUsuarioUseCase;
+import com.crediya.auth.domain.port.out.PasswordEncoderPort;
 import com.crediya.auth.domain.port.out.UsuarioRepositoryPort;
 import com.crediya.auth.domain.service.ValidacionUsuarioDomainService;
 import org.slf4j.Logger;
@@ -16,10 +17,14 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Implementacion del caso de uso de registro de usuarios.
  *
- * <p>Orquesta: normalizar datos -> validar reglas de dominio -> verificar correo
- * duplicado -> guardar. La anotacion {@code @Transactional} garantiza que la
- * verificacion y el guardado formen una sola operacion atomica: si el guardado
- * falla, no queda nada a medias.</p>
+ * <p>Orquesta: normalizar datos -> validar reglas de dominio -> cifrar la clave
+ * -> verificar correo/documento duplicado -> guardar. La anotacion
+ * {@code @Transactional} garantiza que la verificacion y el guardado formen una
+ * sola operacion atomica: si el guardado falla, no queda nada a medias.</p>
+ *
+ * <p>El registro queda expuesto solo para usuarios con rol ADMINISTRADOR o
+ * ASESOR; esa regla se aplica en la capa de seguridad y se refuerza con
+ * {@code @PreAuthorize} en el controlador.</p>
  */
 @Service
 public class RegistrarUsuarioService implements RegistrarUsuarioUseCase {
@@ -28,11 +33,14 @@ public class RegistrarUsuarioService implements RegistrarUsuarioUseCase {
 
     private final UsuarioRepositoryPort usuarioRepository;
     private final ValidacionUsuarioDomainService validacionUsuarioDomainService;
+    private final PasswordEncoderPort passwordEncoderPort;
 
     public RegistrarUsuarioService(UsuarioRepositoryPort usuarioRepository,
-                                   ValidacionUsuarioDomainService validacionUsuarioDomainService) {
+                                   ValidacionUsuarioDomainService validacionUsuarioDomainService,
+                                   PasswordEncoderPort passwordEncoderPort) {
         this.usuarioRepository = usuarioRepository;
         this.validacionUsuarioDomainService = validacionUsuarioDomainService;
+        this.passwordEncoderPort = passwordEncoderPort;
     }
 
     @Override
@@ -43,7 +51,13 @@ public class RegistrarUsuarioService implements RegistrarUsuarioUseCase {
         }
 
         String correoNormalizado = normalizarCorreo(command.correoElectronico());
+        String documentoNormalizado = limpiar(command.documentoIdentidad());
+
         log.info("Iniciando registro de usuario con correo={}", enmascararCorreo(correoNormalizado));
+
+        // La clave se valida y cifra antes de entrar al modelo de dominio.
+        validacionUsuarioDomainService.validarClave(command.clave());
+        String claveHash = passwordEncoderPort.encriptar(command.clave());
 
         Usuario usuario = new Usuario(
                 null,
@@ -53,17 +67,23 @@ public class RegistrarUsuarioService implements RegistrarUsuarioUseCase {
                 limpiar(command.direccion()),
                 limpiar(command.telefono()),
                 correoNormalizado,
+                documentoNormalizado,
                 command.salarioBase(),
+                claveHash,
                 Rol.SOLICITANTE
         );
 
         validacionUsuarioDomainService.validar(usuario);
 
-        boolean yaExiste = usuarioRepository.existePorCorreoElectronico(correoNormalizado);
-        validacionUsuarioDomainService.validarCorreoNoRegistrado(correoNormalizado, yaExiste);
+        boolean correoYaExiste = usuarioRepository.existePorCorreoElectronico(correoNormalizado);
+        validacionUsuarioDomainService.validarCorreoNoRegistrado(correoNormalizado, correoYaExiste);
+
+        boolean documentoYaExiste = usuarioRepository.existePorDocumentoIdentidad(documentoNormalizado);
+        validacionUsuarioDomainService.validarDocumentoNoRegistrado(documentoNormalizado, documentoYaExiste);
 
         Usuario usuarioGuardado = usuarioRepository.guardar(usuario);
-        log.info("Usuario registrado correctamente con id={}", usuarioGuardado.id());
+        log.info("Usuario registrado correctamente con id={} rol={}",
+                usuarioGuardado.id(), usuarioGuardado.rol());
 
         return UsuarioRegistradoResponse.desde(usuarioGuardado);
     }

@@ -21,6 +21,7 @@
     <properties>
         <java.version>17</java.version>
         <springdoc.version>2.6.0</springdoc.version>
+        <jjwt.version>0.12.6</jjwt.version>
         <!-- Version de H2 soportada oficialmente por la version de Flyway de Spring Boot 3.3.5 -->
         <h2.version>2.2.220</h2.version>
     </properties>
@@ -57,10 +58,35 @@
             <scope>runtime</scope>
         </dependency>
 
-        <!-- Solo el cifrado BCrypt (sin activar Spring Security en los endpoints) -->
+        <!-- Seguridad imperativa basada en filtros servlet (sin WebFlux) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+
+        <!-- Cifrado BCrypt para las claves de los usuarios -->
         <dependency>
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-crypto</artifactId>
+        </dependency>
+
+        <!-- Generacion y validacion de tokens JWT -->
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-api</artifactId>
+            <version>${jjwt.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-impl</artifactId>
+            <version>${jjwt.version}</version>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-jackson</artifactId>
+            <version>${jjwt.version}</version>
+            <scope>runtime</scope>
         </dependency>
 
         <!-- Documentacion OpenAPI / Swagger UI -->

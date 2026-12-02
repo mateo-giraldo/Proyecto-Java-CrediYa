@@ -25,6 +25,14 @@ spring:
 server:
   port: 8081
 
+# Debe coincidir EXACTAMENTE con el secreto del microservicio de autenticacion.
+# En produccion se inyecta por variable de entorno.
+crediya:
+  security:
+    jwt:
+      secret: ${JWT_SECRET:crediya-jwt-secret-key-2026-change-me-in-production-please}
+      expiration-minutes: ${JWT_EXPIRATION_MINUTES:60}
+
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
